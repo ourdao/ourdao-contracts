@@ -25,6 +25,7 @@ This repository is one of three that make up OurDAO:
 - [Additional feature modules](#additional-feature-modules)
 - [Architecture & design decisions](#architecture--design-decisions)
 - [Layout](#layout)
+<!-- scripts/: bench-cost.sh — resource-cost benchmark backing `make costs`; build-reproducible.sh — reproducible-build CI job; generate-abi.sh — ABI generation; generate-bindings.sh — client bindings generation -->
 - [Public interface (ABI)](#public-interface-abi)
 - [Event catalog](#event-catalog)
 - [Error codes](#error-codes)
