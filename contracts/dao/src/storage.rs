@@ -945,3 +945,23 @@ pub fn set_next_treasury_id_at_least(env: &Env, min: u32) {
         env.storage().instance().set(&DataKey::NextTreasuryId, &min);
     }
 }
+
+/// Explicitly extends the persistent storage TTL for a loan entry on write (#772).
+pub fn extend_loan_ttl(env: &Env, loan_id: u32) {
+    let key = DataKey::Loan(loan_id);
+    if env.storage().persistent().has(&key) {
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    }
+}
+
+/// Explicitly extends the persistent storage TTL for a member stake entry on write (#772).
+pub fn extend_stake_ttl(env: &Env, member: &Address) {
+    let key = DataKey::Stake(member.clone());
+    if env.storage().persistent().has(&key) {
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, PERSISTENT_THRESHOLD, PERSISTENT_BUMP);
+    }
+}

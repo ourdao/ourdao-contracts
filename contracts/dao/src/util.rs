@@ -293,3 +293,29 @@ pub fn reserved_commitments(env: &Env, asset: &Address) -> i128 {
 pub fn available_treasury_in_asset(env: &Env, asset: &Address) -> i128 {
     treasury_balance_in_asset(env, asset) - reserved_commitments(env, asset)
 }
+
+/// Computes `(amount * numerator) / denominator` using checked `i128`
+/// arithmetic, returning `Error::ArithmeticOverflow` instead of panicking on
+/// large treasuries (#774).
+pub fn checked_share_mul_div(amount: i128, numerator: i128, denominator: i128) -> Result<i128, Error> {
+    if denominator <= 0 {
+        return Err(Error::InvalidAmount);
+    }
+    let product = amount.checked_mul(numerator).ok_or(Error::ArithmeticOverflow)?;
+    product.checked_div(denominator).ok_or(Error::ArithmeticOverflow)
+}
+
+#[cfg(test)]
+mod checked_share_tests {
+    use super::checked_share_mul_div;
+    use crate::error::Error;
+
+    #[test]
+    fn share_calculation_returns_overflow_error_on_i128_overflow() {
+        assert_eq!(
+            checked_share_mul_div(i128::MAX, 2, 1),
+            Err(Error::ArithmeticOverflow),
+        );
+        assert_eq!(checked_share_mul_div(1_000, 250, 1_000), Ok(250));
+    }
+}

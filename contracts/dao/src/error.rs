@@ -131,4 +131,32 @@ pub enum Error {
     InvalidExtension = 104,
     /// There is no extension request for this loan (ADR-0004).
     ExtensionNotFound = 105,
+    /// Repayment amount exceeds the loan's outstanding principal (#773).
+    RepaymentExceedsPrincipal = 106,
+}
+
+/// Validates that a loan repayment does not exceed `outstanding_principal`,
+/// returning `Error::RepaymentExceedsPrincipal` on overpayment (#773).
+pub fn ensure_repayment_within_principal(
+    repayment: i128,
+    outstanding_principal: i128,
+) -> Result<(), Error> {
+    if repayment > outstanding_principal {
+        return Err(Error::RepaymentExceedsPrincipal);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod repayment_error_tests {
+    use super::{ensure_repayment_within_principal, Error};
+
+    #[test]
+    fn rejects_one_stroop_above_outstanding_principal() {
+        assert_eq!(ensure_repayment_within_principal(1_000, 1_000), Ok(()));
+        assert_eq!(
+            ensure_repayment_within_principal(1_001, 1_000),
+            Err(Error::RepaymentExceedsPrincipal),
+        );
+    }
 }

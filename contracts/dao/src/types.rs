@@ -112,7 +112,9 @@ pub struct LoanPolicy {
     pub min_membership_duration: u64,
     pub membership_contribution: i128,
     pub max_loan_duration: u64,
+    /// Minimum allowed loan interest rate in **basis points** (`BASIS_POINTS = 10_000`, e.g. `500` == 5%) (#775).
     pub min_interest_rate: u32,
+    /// Maximum allowed loan interest rate in **basis points** (`BASIS_POINTS = 10_000`, e.g. `500` == 5%) (#775).
     pub max_interest_rate: u32,
     pub cooldown_period: u64,
     pub max_loan_to_treasury_ratio: u32,
@@ -132,6 +134,7 @@ pub struct LoanProposal {
     pub id: u32,
     pub borrower: Address,
     pub amount: i128,
+    /// Proposed loan interest rate in **basis points** (`BASIS_POINTS = 10_000`, e.g. `500` == 5%) (#775).
     pub interest_rate: u32,
     pub duration: u64,
     pub total_repayment: i128,
@@ -349,4 +352,17 @@ pub struct SeedDocEntry {
     pub kind: crate::storage::ProposalKind,
     pub proposal_id: u32,
     pub content_hash: Bytes,
+}
+
+#[cfg(test)]
+mod interest_rate_unit_tests {
+    use super::BASIS_POINTS;
+
+    #[test]
+    fn interest_rate_500_bps_equals_five_percent() {
+        let principal: i128 = 10_000;
+        let rate_bps: i128 = 500;
+        let interest = principal * rate_bps / BASIS_POINTS;
+        assert_eq!(interest, 500);
+    }
 }
