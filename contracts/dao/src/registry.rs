@@ -107,3 +107,30 @@ pub fn ensure_not_already_registered(env: &Env, address: &Address) -> Result<(),
     }
     Ok(())
 }
+
+/// Transfers a registered name directly from `from` to `to` (both active
+/// members) atomically so the name is never left unclaimed in between (#756).
+#[allow(deprecated)]
+pub fn transfer_name(env: &Env, from: Address, to: Address) -> Result<(), Error> {
+    util::require_initialized(env)?;
+    util::require_not_paused(env)?;
+    util::auth_member(env, &from)?;
+    if from == to {
+        return Err(Error::InvalidName);
+    }
+    let to_member = storage::get_member(env, &to).ok_or(Error::NotMember)?;
+    if to_member.status != crate::types::MemberStatus::ActiveMember {
+        return Err(Error::MemberNotActive);
+    }
+    let name = storage::get_name_of(env, &from).ok_or(Error::NameNotFound)?;
+    if storage::get_name_of(env, &to).is_some() {
+        return Err(Error::NameTaken);
+    }
+    env.storage()
+        .persistent()
+        .remove(&DataKey::NameOf(from.clone()));
+    storage::set_name(env, &name, &to);
+    env.events().publish((crate::events::NAME_REL,), (name.clone(), from));
+    env.events().publish((crate::events::NAME_REG,), (name, to));
+    Ok(())
+}

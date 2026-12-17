@@ -631,3 +631,6 @@ cargo test -p ourdao-dao stateful_actions_preserve_invariants
 cargo test -p ourdao-dao distribute_interest_preserves_tokens
 cargo test -p ourdao-dao member_counters_match_member_records_across_join_exit_rejoin
 
+## Documentation & Glossary
+
+- See [`docs/GLOSSARY.md`](docs/GLOSSARY.md) for definitions of DAO governance, treasury, loan, and staking terms (#757).

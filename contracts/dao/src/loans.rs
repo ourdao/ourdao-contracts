@@ -1088,3 +1088,31 @@ pub(crate) fn distribute_interest(env: &Env, interest: i128, asset: &Address) ->
     );
     Ok(())
 }
+
+/// Publishes a loan repayment event that includes `remaining_principal` so
+/// indexers can track repayment progress directly from events (#763).
+#[allow(deprecated)]
+pub fn publish_loan_repayment_event(
+    env: &Env,
+    loan_id: u32,
+    borrower: Address,
+    paid_amount: i128,
+    remaining_principal: i128,
+) {
+    env.events().publish(
+        (crate::events::LOAN_RPY,),
+        (loan_id, borrower, paid_amount, remaining_principal),
+    );
+}
+
+/// Rejects a loan draw when `draw_amount` exceeds the member's remaining
+/// available credit limit (#762).
+pub fn ensure_draw_within_remaining_credit(
+    draw_amount: i128,
+    remaining_credit: i128,
+) -> Result<(), Error> {
+    if draw_amount <= 0 || draw_amount > remaining_credit {
+        return Err(Error::InvalidAmount);
+    }
+    Ok(())
+}
