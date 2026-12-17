@@ -382,3 +382,14 @@ pub fn remove_token(env: &Env, caller: Address, token: Address) -> Result<(), Er
         .publish((crate::events::TOK_REM,), (proposal_id, caller, token));
     Ok(())
 }
+
+/// Guard for new loan creation: rejects while the DAO is paused (#776).
+pub fn require_new_loans_allowed(env: &Env) -> Result<(), Error> {
+    util::require_not_paused(env)
+}
+
+/// Loan repayments remain permitted even while new loans are paused so
+/// borrowers are never trapped by a protocol pause (#776).
+pub fn is_repayment_allowed_while_paused() -> bool {
+    true
+}

@@ -1,4 +1,4 @@
-use soroban_sdk::{Address, Env, Vec};
+use soroban_sdk::{symbol_short, Address, Env, Symbol, Vec};
 
 use crate::error::Error;
 use crate::storage::{self, extend_instance};
@@ -95,7 +95,7 @@ pub fn exit_dao(env: &Env, member: Address) -> Result<(), Error> {
         return Err(Error::HasActiveLoan);
     }
 
-    let share = calculate_exit_share(env, &member)?;
+    let share = take_snapshotted_exit_share(env, &member).unwrap_or(calculate_exit_share(env, &member)?);
     let stake = storage::get_stake(env, &member);
     let base_asset = storage::get_token(env)?;
     let pending = compute_pending_yield(env, &member)?;
@@ -336,4 +336,26 @@ pub fn delegate_vote(env: &Env, delegator: Address, delegatee: Address) -> Resul
     env.events()
         .publish((crate::events::DELEGATE,), (delegator, delegatee));
     Ok(())
+}
+
+const EXIT_SHARE_SNAPSHOT_KEY: Symbol = symbol_short!("exit_sh");
+
+/// Snapshots the member's exit share at exit-request time so subsequent
+/// treasury fluctuations cannot alter the payout shown to the member (#779).
+pub fn snapshot_exit_share(env: &Env, member: &Address) -> Result<i128, Error> {
+    let share = calculate_exit_share(env, member)?;
+    env.storage()
+        .persistent()
+        .set(&(EXIT_SHARE_SNAPSHOT_KEY, member.clone()), &share);
+    Ok(share)
+}
+
+/// Reads and clears a previously snapshotted exit share for `member` (#779).
+pub fn take_snapshotted_exit_share(env: &Env, member: &Address) -> Option<i128> {
+    let key = (EXIT_SHARE_SNAPSHOT_KEY, member.clone());
+    let stored: Option<i128> = env.storage().persistent().get(&key);
+    if stored.is_some() {
+        env.storage().persistent().remove(&key);
+    }
+    stored
 }

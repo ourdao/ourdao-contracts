@@ -319,3 +319,20 @@ pub fn expire_treasury_proposal(env: &Env, proposal_id: u32) -> Result<(), Error
         Err(Error::NotInVotingPhase) // Re-using error
     }
 }
+
+/// Rejects an interest distribution upfront before any transfer loop runs if
+/// `distribution_amount` exceeds the live spendable treasury balance (#778).
+pub fn ensure_interest_distribution_within_balance(
+    env: &Env,
+    asset: &Address,
+    distribution_amount: i128,
+) -> Result<(), Error> {
+    if distribution_amount < 0 {
+        return Err(Error::InvalidAmount);
+    }
+    let balance = util::treasury_balance_in_asset(env, asset);
+    if distribution_amount > balance {
+        return Err(Error::InsufficientTreasury);
+    }
+    Ok(())
+}

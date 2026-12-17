@@ -3,7 +3,7 @@
 //! funds are tracked separately from the treasury and are never lent out or
 //! distributed as yield.
 
-use soroban_sdk::{Address, Env};
+use soroban_sdk::{symbol_short, Address, Env, Symbol};
 
 use crate::error::Error;
 use crate::privacy;
@@ -182,4 +182,30 @@ pub fn unstake(env: &Env, member: Address, amount: i128) -> Result<(), Error> {
         (member, amount, new_stake, voting_weight),
     );
     Ok(())
+}
+
+/// Distinct event topic emitted when stake is slashed so indexers never confuse
+/// slashing with a voluntary `unstaked` withdrawal (#777).
+pub const STAKE_SLASHED: Symbol = symbol_short!("stk_slsh");
+
+/// Slashes up to `amount` from `member`'s stake and emits a distinct
+/// `STAKE_SLASHED` event carrying `(member, slashed_amount, reason_code)` (#777).
+#[allow(deprecated)]
+pub fn slash_stake(
+    env: &Env,
+    member: &Address,
+    amount: i128,
+    reason_code: u32,
+) -> Result<i128, Error> {
+    if amount <= 0 {
+        return Err(Error::InvalidAmount);
+    }
+    let current = storage::get_stake(env, member);
+    let slashed = amount.min(current);
+    let remaining = current - slashed;
+    storage::set_stake(env, member, remaining);
+    storage::set_total_staked(env, storage::get_total_staked(env).saturating_sub(slashed));
+    env.events()
+        .publish((STAKE_SLASHED,), (member.clone(), slashed, reason_code));
+    Ok(slashed)
 }
