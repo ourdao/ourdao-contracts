@@ -267,3 +267,55 @@ fn seed_stakes_yield_and_docs_restore_state_until_locked() {
     s.client.lock_seeding(&s.admin);
     assert!(s.client.is_seeding_locked());
 }
+
+// ==================== issue #805: seeding respects the pause flag ====================
+
+#[test]
+fn seed_entrypoints_are_pause_gated() {
+    let s = setup(0);
+    s.client.pause(&s.admin);
+
+    let members: Vec<Member> = Vec::new(&s.env);
+    let stakes: Vec<SeedStakeEntry> = Vec::new(&s.env);
+    let yields: Vec<SeedYieldEntry> = Vec::new(&s.env);
+    let loans: Vec<Loan> = Vec::new(&s.env);
+    let names: Vec<SeedNameEntry> = Vec::new(&s.env);
+    let docs: Vec<SeedDocEntry> = Vec::new(&s.env);
+
+    assert_eq!(
+        s.client.try_seed_members(&s.admin, &members),
+        Err(Ok(Error::Paused))
+    );
+    assert_eq!(
+        s.client.try_seed_stakes(&s.admin, &stakes),
+        Err(Ok(Error::Paused))
+    );
+    assert_eq!(
+        s.client.try_seed_pending_yield(&s.admin, &yields),
+        Err(Ok(Error::Paused))
+    );
+    assert_eq!(
+        s.client.try_seed_loans(&s.admin, &loans),
+        Err(Ok(Error::Paused))
+    );
+    assert_eq!(
+        s.client.try_seed_names(&s.admin, &names),
+        Err(Ok(Error::Paused))
+    );
+    assert_eq!(
+        s.client.try_seed_docs(&s.admin, &docs),
+        Err(Ok(Error::Paused))
+    );
+    assert_eq!(s.client.try_lock_seeding(&s.admin), Err(Ok(Error::Paused)));
+    assert!(!s.client.is_seeding_locked());
+
+    s.client.unpause(&s.admin);
+    s.client.seed_members(&s.admin, &members);
+    s.client.seed_stakes(&s.admin, &stakes);
+    s.client.seed_pending_yield(&s.admin, &yields);
+    s.client.seed_loans(&s.admin, &loans);
+    s.client.seed_names(&s.admin, &names);
+    s.client.seed_docs(&s.admin, &docs);
+    s.client.lock_seeding(&s.admin);
+    assert!(s.client.is_seeding_locked());
+}
