@@ -1,3 +1,12 @@
+//! ## Member-Restricted Private Views (#769)
+//!
+//! The following views and entrypoints operate on member-private commit-reveal
+//! state and must remain restricted to authorized members:
+//! - `verify_commitment`: checks a member's own `(support, salt)` preimage
+//! - `get_commit_reveal_window`: private proposal commit/reveal boundaries
+//! - `commit_vote`: member-only commitment submission (`util::auth_member`)
+//! - `reveal_vote`: member-only vote reveal (`util::auth_member`)
+//!
 //! Commit-reveal voting for private treasury proposals. On-chain encrypted
 //! voting isn't available on Soroban, so privacy is achieved with a two-phase
 //! scheme: members first submit a hash of `(voter, proposal_id, support, salt)`, hiding their
@@ -159,4 +168,10 @@ pub fn reveal_vote(
         (proposal_id, voter.clone(), support),
     );
     treasury::tally(env, proposal, &voter, support)
+}
+
+/// Enforces that `caller` is an authorized active member before accessing a
+/// member-restricted private view (#769).
+pub fn require_member_private_view(env: &Env, caller: &Address) -> Result<(), Error> {
+    util::auth_member(env, caller).map(|_| ())
 }

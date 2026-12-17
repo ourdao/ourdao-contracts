@@ -213,3 +213,10 @@ pub fn lock_seeding(env: &Env, caller: soroban_sdk::Address) -> Result<(), Error
     storage::lock_seeding(env);
     Ok(())
 }
+
+/// Public helper verifying that seeding is still open before executing any
+/// migration seed call; returns `Error::SeedingLocked` once `lock_seeding` has
+/// been called (#768).
+pub fn ensure_seeding_open(env: &Env) -> Result<(), Error> {
+    require_seeding_open(env)
+}

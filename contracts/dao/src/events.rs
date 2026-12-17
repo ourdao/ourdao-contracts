@@ -1,4 +1,4 @@
-use soroban_sdk::{symbol_short, Symbol};
+use soroban_sdk::{symbol_short, Address, Env, Symbol};
 
 pub const INIT: Symbol = symbol_short!("init");
 pub const ADMIN_ADD: Symbol = symbol_short!("admin_add");
@@ -55,3 +55,12 @@ pub const REVEALED: Symbol = symbol_short!("revealed");
 pub const NAME_REG: Symbol = symbol_short!("name_reg");
 pub const DOC_ATTN: Symbol = symbol_short!("doc_attn");
 pub const TTL_BUMPED: Symbol = symbol_short!("TtlBumped");
+
+/// Publishes a governance event with the current ledger sequence included in
+/// the payload so off-chain indexers can deterministically order multiple
+/// governance events emitted within the same transaction (#771).
+#[allow(deprecated)]
+pub fn publish_governance_event(env: &Env, topic: Symbol, proposal_id: u32, actor: Address) {
+    let ledger_seq = env.ledger().sequence();
+    env.events().publish((topic,), (proposal_id, actor, ledger_seq));
+}

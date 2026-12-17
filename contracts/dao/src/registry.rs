@@ -96,3 +96,14 @@ pub fn release_name(env: &Env, owner: Address) -> Result<(), Error> {
         .publish((crate::events::NAME_REL,), (name, owner));
     Ok(())
 }
+
+/// Rejects registration when `address` is already recorded as an active member
+/// so a duplicate registration cannot reset stake or loan linkage (#770).
+pub fn ensure_not_already_registered(env: &Env, address: &Address) -> Result<(), Error> {
+    if let Some(member) = storage::get_member(env, address) {
+        if member.status == crate::types::MemberStatus::ActiveMember {
+            return Err(Error::AlreadyMember);
+        }
+    }
+    Ok(())
+}
