@@ -49,3 +49,10 @@ We follow coordinated disclosure: once a report is triaged and (if applicable) a
 ## Other repositories
 
 This policy currently covers `ourdao-contracts` only. `ourdao-backend` and `ourdao-frontend` carry the same inline reporting instructions today and should get their own `SECURITY.md` — tracked as follow-up work outside this repository.
+
+## Release Profile Overflow Checks (#754)
+
+`Cargo.toml` sets `overflow-checks = true` in `[profile.release]` so integer
+overflow/underflow in Soroban WASM builds always traps instead of silently
+wrapping in financial accounting paths (treasury balances, shares, and loan
+repayments). This complements explicit checked arithmetic helpers in `util.rs`.
