@@ -232,7 +232,7 @@ pub fn lock_seeding(env: &Env, caller: soroban_sdk::Address) -> Result<(), Error
         return Err(Error::SeedingAlreadyLocked);
     }
     storage::extend_instance(env);
-    storage::lock_seeding(env);
+    storage::lock_seeding(env)?;
     Ok(())
 }
 
