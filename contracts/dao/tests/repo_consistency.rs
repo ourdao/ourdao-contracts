@@ -258,3 +258,119 @@ fn abi_summary_is_generated_as_readable_rust() {
     assert!(summary.contains("pub trait Contract"));
     assert!(summary.contains("fn expire_treasury_proposal("));
 }
+
+fn markdown_files() -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut dirs = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")];
+    while let Some(dir) = dirs.pop() {
+        for entry in fs::read_dir(&dir).expect("directory must be readable") {
+            let entry = entry.expect("directory entry");
+            let kind = entry.file_type().expect("file type");
+            let name = entry.file_name();
+            if kind.is_dir() {
+                if !matches!(name.to_str(), Some(".git" | "target" | "node_modules")) {
+                    dirs.push(entry.path());
+                }
+            } else if kind.is_file() && entry.path().extension().is_some_and(|ext| ext == "md") {
+                files.push(entry.path());
+            }
+        }
+    }
+    files
+}
+
+fn table_cells(row: &str) -> Vec<&str> {
+    let mut escaped = false;
+    let mut cells: Vec<_> = row
+        .trim()
+        .split(|c| {
+            let separator = c == '|' && !escaped;
+            escaped = c == '\\' && !escaped;
+            separator
+        })
+        .map(str::trim)
+        .collect();
+    if cells.first() == Some(&"") {
+        cells.remove(0);
+    }
+    if cells.last() == Some(&"") {
+        cells.pop();
+    }
+    cells
+}
+
+fn table_mismatches(markdown: &str) -> Vec<String> {
+    let mut mismatches = Vec::new();
+    let mut fence: Option<&str> = None;
+    let mut header = None;
+    let mut width = None;
+    for (i, line) in markdown.lines().map(str::trim).enumerate() {
+        if let Some(marker) = fence {
+            if line.starts_with(marker) && line.bytes().all(|b| b == marker.as_bytes()[0]) {
+                fence = None;
+            }
+            continue;
+        }
+        if line.starts_with("```") || line.starts_with("~~~") {
+            let len = line
+                .bytes()
+                .take_while(|b| *b == line.as_bytes()[0])
+                .count();
+            fence = Some(&line[..len]);
+        }
+        if fence.is_some() || !line.contains('|') {
+            header = None;
+            width = None;
+            continue;
+        }
+
+        let cells = table_cells(line);
+        if width.is_none()
+            && !cells.is_empty()
+            && cells.iter().all(|cell| {
+                let dashes = cell.trim_matches(':');
+                !dashes.is_empty() && dashes.bytes().all(|b| b == b'-')
+            })
+        {
+            width = header;
+        }
+        if let Some(expected) = width {
+            if cells.len() != expected {
+                mismatches.push(format!(
+                    "line {}: {} columns, header has {expected}: {line}",
+                    i + 1,
+                    cells.len()
+                ));
+            }
+        }
+        header = Some(cells.len());
+    }
+    mismatches
+}
+
+#[test]
+fn markdown_table_widths_ignore_escaped_pipes_and_fenced_code() {
+    let markdown = "A | B\n| :--- | ---: |\nx\\|y | z\n\n````md\n```\n| A | B |\n| --- |\n````";
+    assert!(table_mismatches(markdown).is_empty());
+    assert_eq!(table_cells(r"| x\\| y |"), [r"x\\", "y"]);
+    let bad = table_mismatches("| A | B |\n| --- | --- | --- |\n| only one |");
+    assert_eq!(bad.len(), 2);
+    assert!(bad[0].starts_with("line 2:"));
+    assert!(bad[1].starts_with("line 3:"));
+}
+
+#[test]
+fn every_markdown_table_row_matches_its_headers_column_count() {
+    let files = markdown_files();
+    assert!(!files.is_empty(), "no markdown files found");
+    let mut mismatches = Vec::new();
+    for path in files {
+        let text = fs::read_to_string(&path).expect("markdown file must be readable");
+        mismatches.extend(
+            table_mismatches(&text)
+                .into_iter()
+                .map(|m| format!("{}: {m}", path.display())),
+        );
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}
