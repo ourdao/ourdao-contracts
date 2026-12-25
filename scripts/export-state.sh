@@ -83,12 +83,9 @@ view() {
     --network "${NETWORK}" --send=no -- "$@" </dev/null
 }
 
-# collect <out-file> <count-fn> <get-fn> <id-arg>: append every non-null record
-# for ids 0..count-1 to <out-file>, one JSON object per line.
 collect() {
-  local out="$1" count_fn="$2" get_fn="$3" id_arg="$4"
-  local count id record
-  count="$(view "${count_fn}")"
+  local out="$1" count="$2" get_fn="$3" id_arg="$4"
+  local id record
   : >"${out}"
   for ((id = 0; id < count; id++)); do
     record="$(view "${get_fn}" "--${id_arg}" "${id}")"
@@ -98,12 +95,9 @@ collect() {
   done
 }
 
-# collect_documents <kind> <count-fn>: append every attached content hash for
-# proposals of <kind> to documents.ndjson.
 collect_documents() {
-  local kind="$1" count_fn="$2"
-  local count id hash
-  count="$(view "${count_fn}")"
+  local kind="$1" count="$2"
+  local id hash
   for ((id = 0; id < count; id++)); do
     hash="$(view get_document --kind "${kind}" --proposal_id "${id}")"
     if [[ "${hash}" != "null" ]]; then
@@ -165,9 +159,11 @@ while IFS= read -r asset; do
 done < <(jq -r '.[]' <<<"${WHITELISTED}")
 
 echo "==> Loans and proposals" >&2
-collect "${WORK}/loan_proposals.ndjson" get_loan_proposal_count get_loan_proposal proposal_id
-collect "${WORK}/loans.ndjson" get_loan_proposal_count get_loan loan_id
-collect "${WORK}/treasury_proposals.ndjson" get_treasury_proposal_count get_treasury_proposal proposal_id
+LOAN_PROPOSAL_COUNT="$(view get_loan_proposal_count)"
+TREASURY_PROPOSAL_COUNT="$(view get_treasury_proposal_count)"
+collect "${WORK}/loan_proposals.ndjson" "${LOAN_PROPOSAL_COUNT}" get_loan_proposal proposal_id
+collect "${WORK}/loans.ndjson" "${LOAN_PROPOSAL_COUNT}" get_loan loan_id
+collect "${WORK}/treasury_proposals.ndjson" "${TREASURY_PROPOSAL_COUNT}" get_treasury_proposal proposal_id
 
 # After collecting loans, check for removed tokens with outstanding balance (#611)
 declare -A checked_assets
@@ -197,8 +193,8 @@ done < <(jq -r '.[]' <<<"${WHITELISTED}")
 
 echo "==> Documents" >&2
 : >"${WORK}/documents.ndjson"
-collect_documents Loan get_loan_proposal_count
-collect_documents Treasury get_treasury_proposal_count
+collect_documents Loan "${LOAN_PROPOSAL_COUNT}"
+collect_documents Treasury "${TREASURY_PROPOSAL_COUNT}"
 
 export_json() {
   jq -n \
